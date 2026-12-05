@@ -23,11 +23,10 @@ MAX_BYTES = settings.MAX_FILE_SIZE_MB * 1024 * 1024
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_pdf(file: UploadFile = File(...)):
-    # 1. Validate file extension & content type
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Sirf valid PDF files (.pdf) upload ki ja sakti hain.",
+            detail="Only valid PDF files (.pdf) can be uploaded",
         )
 
     # 2. Validate file size before writing to disk
@@ -38,7 +37,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     if file_size == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded PDF file khali (0 bytes) hai.",
+            detail="Uploaded PDF file Empty (0 bytes).",
         )
 
     if file_size > MAX_BYTES:
