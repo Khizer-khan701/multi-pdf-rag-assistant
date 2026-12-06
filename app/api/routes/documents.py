@@ -43,7 +43,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     if file_size > MAX_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File size {settings.MAX_FILE_SIZE_MB}MB ki limit se zyada hai.",
+            detail=f"File size exceeds the {settings.MAX_FILE_SIZE_MB}MB limit.",
         )
 
     # 3. Save with unique UUID filename to prevent concurrent overwrite
@@ -66,7 +66,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         logger.exception(f"Unexpected error during PDF upload: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="PDF process karte waqt internal server error aaya.",
+            detail="An internal server error occurred while processing the PDF.",
         )
     finally:
         if os.path.exists(temp_path):
@@ -81,7 +81,12 @@ async def ask_question(payload: QuestionRequest):
         return response
     except Exception as e:
         logger.exception(f"Unexpected error during RAG query: {e}")
+        if "503" in str(e) or "UNAVAILABLE" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The AI model is currently experiencing high demand. Please try again in a few moments.",
+            )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Sawal ka jawab generate karte waqt error aaya.",
+            detail="An error occurred while generating the answer. Please try again.",
         )
