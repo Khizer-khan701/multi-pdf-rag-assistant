@@ -8,7 +8,7 @@ from app.api.routes import health, documents
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Ensure required directories exist
+
     os.makedirs(settings.TEMP_UPLOAD_DIR, exist_ok=True)
     os.makedirs(settings.CHROMA_PERSIST_DIR, exist_ok=True)
     logger.info(f"Starting {settings.APP_NAME} v{settings.VERSION}")
@@ -21,7 +21,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Production CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

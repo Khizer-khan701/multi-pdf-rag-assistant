@@ -29,7 +29,6 @@ async def upload_pdf(file: UploadFile = File(...)):
             detail="Only valid PDF files (.pdf) can be uploaded",
         )
 
-    # 2. Validate file size before writing to disk
     file.file.seek(0, os.SEEK_END)
     file_size = file.file.tell()
     file.file.seek(0)
@@ -46,7 +45,6 @@ async def upload_pdf(file: UploadFile = File(...)):
             detail=f"File size exceeds the {settings.MAX_FILE_SIZE_MB}MB limit.",
         )
 
-    # 3. Save with unique UUID filename to prevent concurrent overwrite
     safe_temp_name = f"{uuid.uuid4()}_{os.path.basename(file.filename)}"
     temp_path = os.path.join(settings.TEMP_UPLOAD_DIR, safe_temp_name)
 
@@ -54,7 +52,6 @@ async def upload_pdf(file: UploadFile = File(...)):
         with open(temp_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # Run blocking ingestion in threadpool
         result = await run_in_threadpool(ingest_pdf, temp_path, file.filename)
         return result
 
