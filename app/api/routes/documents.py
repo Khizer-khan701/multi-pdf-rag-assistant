@@ -12,6 +12,9 @@ from app.services.ingestion import (
     DuplicateDocumentError,
 )
 from app.services.retrieval import answer_question
+from app.services.retrieval import fetch_documents
+from app.schemas.rag import DocumentSummary
+from app.services.retrieval import delete_file
 
 router = APIRouter(prefix="/api/v1/documents", tags=["Documents & RAG"])
 
@@ -86,4 +89,32 @@ async def ask_question(payload: QuestionRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An error occurred while generating the answer. Please try again.",
+        )
+
+@router.get("/")
+def get_documents(response_model=list[DocumentSummary]):
+    try:
+        return fetch_documents()
+    except Exception as e:
+        logger.exception(f"Unexpected Error During Fetch Documents: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An Error Occured During the fetching Documents"
+        )
+
+@router.delete("/delete/{doc_id}",status_code=status.HTTP_200_OK)
+def delete(doc_id:str):
+    try:
+        result=delete_file(doc_id)
+        return result
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.exception(f"Unexpected Error during deleting the document {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An Error Occured During deleting the file"
         )

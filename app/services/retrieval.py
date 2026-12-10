@@ -67,3 +67,32 @@ def answer_question(question: str, filter_by_file: str | None=None)->RAGAnswerRe
         f"Answer Generated | citations={len(response.citations)} | confidenece={response.confidence}"
     )
     return response
+
+def fetch_documents():
+    vector_store=get_vector_store()
+    all_docs=vector_store.get(include=["metadatas"])
+    all_docs_metadata=all_docs["metadatas"]
+    grouped_docs={}
+    for meta in all_docs_metadata:
+        doc_id=meta.get("document_id")
+        if doc_id not in grouped_docs:
+            grouped_docs[doc_id]={
+                "document_id":doc_id,
+                "file_name":meta.get("source_file","Unknown"),
+                "chunks_count":0
+            }
+        grouped_docs[doc_id]["chunks_count"]+=1
+    return list(grouped_docs.values())
+
+def delete_file(doc_id):
+    vector_store=get_vector_store()
+    existing_chunks=vector_store.get(where={"document_id":doc_id})
+    chunk_ids=existing_chunks.get("ids",[])
+    if not chunk_ids:
+        raise ValueError(f"Document with ID {doc_id} not found")
+    vector_store.delete(ids=chunk_ids)
+    return{
+        "document_id":doc_id,
+        "deleted_chunks":len(chunk_ids),
+        "message":"Document Deleted Successfully"
+    }
