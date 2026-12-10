@@ -1,47 +1,58 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DocumentSidebar } from './features/documents/components/DocumentSidebar';
 import { ChatCanvas } from './features/chat/components/ChatCanvas';
 import { CitationDrawer } from './features/chat/components/CitationDrawer';
+import {
+  fetchDocuments,
+  deleteDocument,
+} from './features/documents/api/documentsApi';
 import type { IndexedDocument } from './features/documents/types';
 import type { Citation } from './features/chat/types';
 
-const STORAGE_KEY = 'rag_indexed_documents';
-
 export default function App() {
-  const [documents, setDocuments] = useState<IndexedDocument[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
+  const queryClient = useQueryClient();
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
-  }, [documents]);
+  // Fetch live documents from ChromaDB
+  const { data: documents = [], isLoading: isLoadingDocs } = useQuery({
+    queryKey: ['documents'],
+    queryFn: async (): Promise<IndexedDocument[]> => {
+      const list = await fetchDocuments();
+      return list.map((doc) => ({
+        ...doc,
+        uploadedAt: 'Indexed',
+      }));
+    },
+  });
 
-  const handleUploadSuccess = (newDoc: IndexedDocument) => {
-    setDocuments((prev) => [newDoc, ...prev]);
+  // Delete document from ChromaDB
+  const deleteMutation = useMutation({
+    mutationFn: deleteDocument,
+    onSuccess: (_, deletedDocId) => {
+      const deletedDoc = documents.find((d) => d.document_id === deletedDocId);
+      if (deletedDoc && selectedFile === deletedDoc.filename) {
+        setSelectedFile(null);
+      }
+      queryClient.invalidateQueries({ queryKey: ['documents'] });
+    },
+  });
+
+  const handleUploadSuccess = () => {
+    queryClient.invalidateQueries({ queryKey: ['documents'] });
   };
 
   const handleRemoveDocument = (documentId: string) => {
-    setDocuments((prev) => {
-      const target = prev.find((d) => d.document_id === documentId);
-      if (target && selectedFile === target.filename) {
-        setSelectedFile(null);
-      }
-      return prev.filter((d) => d.document_id !== documentId);
-    });
+    deleteMutation.mutate(documentId);
   };
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[#FAF9F6] text-stone-900">
       <DocumentSidebar
         documents={documents}
+        isLoading={isLoadingDocs}
+        deletingId={deleteMutation.isPending ? deleteMutation.variables : null}
         selectedFile={selectedFile}
         onSelectFile={setSelectedFile}
         onUploadSuccess={handleUploadSuccess}
